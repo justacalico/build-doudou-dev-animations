@@ -1,0 +1,165 @@
+# Build Tauri app from GitLab (doudou) for iOS, Android, macOS, Windows, Linux
+# No code signing - artifacts are unsigned/development builds
+
+name: Build Tauri (multi-platform)
+
+on:
+  push:
+    branches: [main, master]
+  pull_request:
+    branches: [main, master]
+  workflow_dispatch:
+
+env:
+  TAURI_SIGNING_PRIVATE_KEY: ""
+  TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ""
+
+jobs:
+  build-linux:
+    runs-on: ubuntu-22.04
+    steps:
+      - name: Clone GitLab repo
+        run: git clone https://gitlab.com/HttpAnimations/doudou repo
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+          cache: "npm"
+      - name: Install Rust
+        uses: dtolnay/rust-toolchain@stable
+      - name: Install Linux dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libwebkit2gtk-4.1-dev libappindicator3-dev librsvg2-dev patchelf
+      - name: Install frontend dependencies
+        working-directory: repo
+        run: npm ci
+      - name: Build Tauri (Linux)
+        working-directory: repo
+        run: npm run tauri build
+        env:
+          CARGO_TERM_COLOR: always
+      - name: Upload Linux artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: tauri-linux
+          path: repo/src-tauri/target/release/bundle/
+
+  build-windows:
+    runs-on: windows-latest
+    steps:
+      - name: Clone GitLab repo
+        run: git clone https://gitlab.com/HttpAnimations/doudou repo
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+          cache: "npm"
+      - name: Install Rust
+        uses: dtolnay/rust-toolchain@stable
+      - name: Install frontend dependencies
+        working-directory: repo
+        run: npm ci
+      - name: Build Tauri (Windows)
+        working-directory: repo
+        run: npm run tauri build
+        env:
+          CARGO_TERM_COLOR: always
+      - name: Upload Windows artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: tauri-windows
+          path: repo/src-tauri/target/release/bundle/
+
+  build-macos:
+    runs-on: macos-latest
+    steps:
+      - name: Clone GitLab repo
+        run: git clone https://gitlab.com/HttpAnimations/doudou repo
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+          cache: "npm"
+      - name: Install Rust
+        uses: dtolnay/rust-toolchain@stable
+      - name: Install frontend dependencies
+        working-directory: repo
+        run: npm ci
+      - name: Build Tauri (macOS)
+        working-directory: repo
+        run: npm run tauri build
+        env:
+          CARGO_TERM_COLOR: always
+          # No code signing
+          CODE_SIGN_IDENTITY: "-"
+      - name: Upload macOS artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: tauri-macos
+          path: repo/src-tauri/target/release/bundle/
+
+  build-ios:
+    runs-on: macos-latest
+    steps:
+      - name: Clone GitLab repo
+        run: git clone https://gitlab.com/HttpAnimations/doudou repo
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+          cache: "npm"
+      - name: Install Rust
+        uses: dtolnay/rust-toolchain@stable
+      - name: Install iOS target
+        run: rustup target add aarch64-apple-ios x86_64-apple-ios
+      - name: Install frontend dependencies
+        working-directory: repo
+        run: npm ci
+      - name: Build Tauri (iOS)
+        working-directory: repo
+        run: npm run tauri ios build
+        env:
+          CARGO_TERM_COLOR: always
+          # No code signing - development/simulator build
+          CODE_SIGN_IDENTITY: ""
+      - name: Upload iOS artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: tauri-ios
+          path: repo/src-tauri/target/aarch64-apple-ios/release/bundle/
+
+  build-android:
+    runs-on: ubuntu-22.04
+    steps:
+      - name: Clone GitLab repo
+        run: git clone https://gitlab.com/HttpAnimations/doudou repo
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+          cache: "npm"
+      - name: Install Rust
+        uses: dtolnay/rust-toolchain@stable
+      - name: Install Android target
+        run: rustup target add aarch64-linux-android armv7-linux-androideabi i686-linux-android x86_64-linux-android
+      - name: Setup Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: "temurin"
+          java-version: "17"
+      - name: Setup Android SDK
+        uses: android-actions/setup-android@v3
+      - name: Install frontend dependencies
+        working-directory: repo
+        run: npm ci
+      - name: Build Tauri (Android)
+        working-directory: repo
+        run: npm run tauri android build
+        env:
+          CARGO_TERM_COLOR: always
+      - name: Upload Android artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: tauri-android
+          path: repo/src-tauri/gen/android/app/build/outputs/
